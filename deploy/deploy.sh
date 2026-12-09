@@ -9,16 +9,16 @@ require_pgdata
 # Compose fills ${IMAGE}:${SHA} from these.
 export IMAGE SHA
 
+# Pull the new app image first, so a failed pull stops the deploy before the db changes.
+echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+docker compose -f docker-compose.prod.yml pull app
+docker logout ghcr.io
+
 bash ./backup.sh deploy
 
 # Apply migrations.
 docker compose -f docker-compose.prod.yml exec -T db \
   sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < migrate.sql
-
-# Pull the new app image.
-echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-docker compose -f docker-compose.prod.yml pull app
-docker logout ghcr.io
 
 # Recreate changed containers only; the db keeps running.
 docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 120
