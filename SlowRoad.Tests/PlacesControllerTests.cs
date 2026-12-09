@@ -57,6 +57,39 @@ public class PlacesControllerTests
         Assert.Empty(db.Places);
     }
 
+    [Fact] // a blank slug is made from the name
+    public async Task Create_FillsSlugFromName()
+    {
+        using var db = NewDb(nameof(Create_FillsSlugFromName));
+        await NewController(db).Create(new Place { Name = " Lake Sevan (north) " });
+
+        Assert.Equal("lake-sevan-north", db.Places.Single().Slug);
+    }
+
+    [Fact] // a typed slug is normalised, so the lowercase detail-page lookup finds it
+    public async Task Create_NormalisesSlug()
+    {
+        using var db = NewDb(nameof(Create_NormalisesSlug));
+        await NewController(db).Create(new Place { Name = "Garni", Slug = "  Garni Temple " });
+
+        Assert.Equal("garni-temple", db.Places.Single().Slug);
+    }
+
+    [Fact] // a taken slug is a form error, not a unique-index exception
+    public async Task Create_DuplicateSlugIsRejected()
+    {
+        using var db = NewDb(nameof(Create_DuplicateSlugIsRejected));
+        db.Places.Add(new Place { Name = "Garni", Slug = "garni" });
+        db.SaveChanges();
+        var controller = NewController(db);
+
+        var result = await controller.Create(new Place { Name = "Garni", Slug = "GARNI" });
+
+        Assert.IsType<ViewResult>(result);
+        Assert.True(controller.ModelState.ContainsKey(nameof(Place.Slug)));
+        Assert.Single(db.Places);
+    }
+
     [Fact] // editing updates the fields the form posts
     public async Task Edit_UpdatesFields()
     {

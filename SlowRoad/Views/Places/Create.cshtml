@@ -15,4 +15,24 @@
 @section Scripts {
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Fill the web address from the name, the same way the server does
+        // (Slugs.From), until the editor types their own.
+        (function () {
+            var name = document.getElementById('Name');
+            var slug = document.getElementById('Slug');
+            var touched = slug.value !== '';
+
+            function slugify(s) {
+                return s.trim().toLowerCase()
+                    .replace(/[^\p{L}\p{N}]+/gu, '-')
+                    .replace(/^-+|-+$/g, '');
+            }
+
+            slug.addEventListener('input', function () { touched = slug.value !== ''; });
+            name.addEventListener('input', function () {
+                if (!touched) slug.value = slugify(name.value);
+            });
+        })();
+    </script>
 }
