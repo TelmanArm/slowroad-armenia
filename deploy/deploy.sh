@@ -21,7 +21,7 @@ docker compose -f docker-compose.prod.yml pull app
 docker logout ghcr.io
 
 # Recreate changed containers only; the db keeps running.
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 120
 
 # Free disk space.
 docker image prune -f
