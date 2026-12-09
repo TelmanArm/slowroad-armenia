@@ -23,5 +23,5 @@ docker compose -f docker-compose.prod.yml exec -T db \
 # Recreate changed containers only; the db keeps running.
 docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 120
 
-# Free disk space.
-docker image prune -f
+# Free disk space: drop unused images older than 7 days. Images of running containers are kept.
+docker image prune -af --filter "until=168h"
