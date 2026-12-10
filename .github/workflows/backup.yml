@@ -18,25 +18,24 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Check out the repo so deploy/ssm-run.sh exists on the runner.
+      - uses: actions/checkout@v4
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: eu-north-1
 
-      - name: Read EC2 host from SSM
+      - name: Read EC2 instance ID from SSM
         id: ssm
         run: |
-          HOST=$(aws ssm get-parameter --name /slowroad/dev/ec2_host \
-                 --query Parameter.Value --output text)
-          echo "host=$HOST" >> "$GITHUB_OUTPUT"
+          ID=$(aws ssm get-parameter --name /slowroad/dev/ec2_instance_id \
+               --query Parameter.Value --output text)
+          echo "instance_id=$ID" >> "$GITHUB_OUTPUT"
 
+      # Runs over SSM Run Command, not SSH: no inbound port needed.
       - name: Run the backup on the server
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ steps.ssm.outputs.host }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: cd /opt/slowroad && bash ./backup.sh weekly
+        run: bash deploy/ssm-run.sh "${{ steps.ssm.outputs.instance_id }}" "cd /opt/slowroad && bash ./backup.sh weekly"
 
       - name: Fail if the newest backup in S3 is stale
         env:
