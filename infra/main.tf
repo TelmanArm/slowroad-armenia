@@ -18,6 +18,11 @@ data "aws_iam_policy_document" "backup_writer" {
     actions   = ["s3:PutObject", "s3:GetObject"]
     resources = ["arn:aws:s3:::${var.backup_bucket}/postgres/*"]
   }
+
+  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["arn:aws:s3:::${var.backup_bucket}/deploy/*"]
+  }
 }
 
 resource "aws_iam_policy" "backup_writer" {
@@ -43,6 +48,7 @@ module "ec2_instance" {
 
   iam_role_policies = {
     backups = aws_iam_policy.backup_writer.arn
+    ssm     = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   }
 
   security_group_ingress_rules = {
@@ -78,6 +84,12 @@ resource "aws_volume_attachment" "pgdata" {
   device_name = "/dev/sdf"
   instance_id = module.ec2_instance.id
   volume_id   = aws_ebs_volume.pgdata.id
+}
+
+resource "aws_ssm_parameter" "ec2_instance_id" {
+  name  = "/slowroad/dev/ec2_instance_id"
+  type  = "String"
+  value = module.ec2_instance.id
 }
 
 resource "aws_ssm_parameter" "ec2_host" {
