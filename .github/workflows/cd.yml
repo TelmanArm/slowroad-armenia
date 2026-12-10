@@ -86,13 +86,13 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: eu-north-1
 
-      - name: Read EC2 host from SSM
+      - name: Read EC2 instance ID from SSM
         id: ssm
         run: |
-          HOST=$(aws ssm get-parameter --name /slowroad/dev/ec2_host \
-                 --query Parameter.Value --output text)
-          echo "host=$HOST" >> "$GITHUB_OUTPUT"
-          
+          ID=$(aws ssm get-parameter --name /slowroad/dev/ec2_instance_id \
+               --query Parameter.Value --output text)
+          echo "instance_id=$ID" >> "$GITHUB_OUTPUT"
+
        # the runner needs the SDK to generate the script
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -106,27 +106,31 @@ jobs:
             --project SlowRoad/SlowRoad.csproj \
             --output deploy/migrate.sql 
           
-      - name: Copy compose file to EC2
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ steps.ssm.outputs.host }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          source: "deploy/docker-compose.prod.yml,deploy/migrate.sql,deploy/backup.sh,deploy/preflight.sh"
-          target: /opt/slowroad/
-          strip_components: 1
-      
-      - name: SSH into EC2 and update the container
-        uses: appleboy/ssh-action@v1
+      # No SSH: files travel through S3, the command through SSM Run Command.
+      - name: Upload deploy files to S3
         env:
+          BUCKET: ${{ secrets.BACKUP_BUCKET }}
+          SHA: ${{ github.sha }}
+        run: |
+          for f in docker-compose.prod.yml migrate.sql backup.sh preflight.sh deploy.sh; do
+            aws s3 cp "deploy/$f" "s3://$BUCKET/deploy/$SHA/$f" --only-show-errors
+          done
+
+      - name: Update the container on EC2 via SSM
+        env:
+          INSTANCE_ID: ${{ steps.ssm.outputs.instance_id }}
+          BUCKET: ${{ secrets.BACKUP_BUCKET }}
           IMAGE: ${{ env.IMAGE }}
           SHA: ${{ github.sha }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          host: ${{ steps.ssm.outputs.host }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          envs: IMAGE,SHA,GHCR_USER,GHCR_TOKEN
-          # Send deploy/deploy.sh to the server and run it there.
-          script_path: deploy/deploy.sh
+        run: |
+          FILES="docker-compose.prod.yml migrate.sql backup.sh preflight.sh deploy.sh"
+          # On the server: fetch each file (the instance may only GetObject, not list),
+          # keep the folder's owner, then run deploy.sh with the variables it needs.
+          CMD="set -e
+          cd /opt/slowroad
+          for f in $FILES; do aws s3 cp s3://$BUCKET/deploy/$SHA/\$f ./\$f --only-show-errors; done
+          chown --reference=. $FILES
+          IMAGE=$(printf %q "$IMAGE") SHA=$(printf %q "$SHA") GHCR_USER=$(printf %q "$GHCR_USER") GHCR_TOKEN=$(printf %q "$GHCR_TOKEN") bash ./deploy.sh"
+          bash deploy/ssm-run.sh "$INSTANCE_ID" "$CMD"

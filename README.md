@@ -94,7 +94,7 @@ flowchart TD
     U["Visitor<br/>https://slowroadarmenia.com"]
     DNS["DNS<br/>• A record → Elastic IP"]
     IGW["Internet Gateway"]
-    SG["Security group<br/>• 80 · 443 from anywhere<br/>• 22 from ssh_allowed_cidr"]
+    SG["Security group<br/>• 80 · 443 from anywhere<br/>• no SSH: access via SSM"]
 
     subgraph EC2["EC2 t3.micro · eu-north-1a · public subnet"]
         NG["nginx — on the host, systemd<br/>• :80 → 301 to https<br/>• :443 TLS, Let's Encrypt + certbot-renew.timer<br/>• limit_req 12r/m on /admin/login<br/>• proxy_pass → 127.0.0.1:8080"]
@@ -116,7 +116,7 @@ flowchart TD
 |---|---|
 | **DNS** | `slowroadarmenia.com` resolves to the Elastic IP, so the address survives instance replacement |
 | **Internet Gateway** | The VPC's only route to the internet; without it a public IP is unreachable |
-| **Security group** | AWS-level firewall. 80 and 443 open to the world, 22 restricted to `ssh_allowed_cidr`. Nothing else gets in |
+| **Security group** | AWS-level firewall. 80 and 443 open to the world, nothing else. No port 22: CI and admins connect through SSM Session Manager / Run Command |
 | **nginx :80** | Redirects every request to HTTPS (`301`) |
 | **nginx :443** | Terminates TLS, throttles `/admin/login`, proxies to the app and passes the real client IP in `X-Forwarded-For` |
 | **App :8080** | Routing, Identity cookie auth, EF Core. Bound to `127.0.0.1`, so the only way in is through nginx |
@@ -253,8 +253,10 @@ order, and `README.md`-only pushes are ignored.
 
 Every workflow can also be run on its own from the Actions tab
 (`workflow_dispatch`). AWS access uses GitHub OIDC (`AWS_ROLE_ARN`) — no
-long-lived keys. The EC2 address is read from SSM
-(`/slowroad/dev/ec2_host`), which Terraform keeps up to date.
+long-lived keys. The EC2 instance ID is read from SSM
+(`/slowroad/dev/ec2_instance_id`), which Terraform keeps up to date. Nothing
+connects over SSH: workflows run commands through SSM Run Command
+(`deploy/ssm-run.sh`) and Ansible uses the `amazon.aws.aws_ssm` connection.
 
 ```mermaid
 flowchart TD
@@ -273,7 +275,7 @@ flowchart TD
     subgraph CD["CD"]
         B["test<br/>• dotnet build + test"]
         C["build<br/>• docker build<br/>• push → ghcr.io/telmanarm/slowroad-armenia:latest + :sha"]
-        D["deploy<br/>• host from SSM<br/>• generate idempotent migrate.sql (dotnet ef)<br/>• scp compose file · migrate.sql · backup.sh · preflight.sh → /opt/slowroad<br/>• SSH → deploy/deploy.sh"]
+        D["deploy<br/>• instance ID from SSM<br/>• generate idempotent migrate.sql (dotnet ef)<br/>• upload compose file · migrate.sql · backup.sh · preflight.sh · deploy.sh → S3<br/>• SSM Run Command → fetch files, run deploy/deploy.sh"]
         B --> C --> D
     end
 
@@ -313,10 +315,10 @@ native S3 locking; create it once with `infra/create-state-bucket.sh`.
 |---|---|
 | EC2 | `t3.micro` via `terraform-aws-modules/ec2-instance` v6.4.1, default subnet of `eu-north-1a`, `ignore_ami_changes` so a new AMI is a deliberate replacement |
 | Elastic IP | `create_eip` — the public address outlives the instance |
-| Security group | Ingress 22 (`ssh_allowed_cidr`), 80, 443 |
+| Security group | Ingress 80, 443 only (no SSH) |
 | EBS `slowroad-pgdata` | 5 GB gp3, encrypted, `final_snapshot`, `prevent_destroy`, attached at `/dev/sdf` |
-| IAM | Instance profile `slowroad-ec2` with a policy scoped to `s3:PutObject`/`GetObject` on `<backup_bucket>/postgres/*` — nothing wider |
-| SSM | `/slowroad/dev/ec2_host` (String) · `/slowroad/dev/postgres_password` (SecureString) |
+| IAM | Instance profile `slowroad-ec2` with `AmazonSSMManagedInstanceCore`, `s3:PutObject`/`GetObject` on `<backup_bucket>/postgres/*` and `GetObject` on `<backup_bucket>/deploy/*` |
+| SSM | `/slowroad/dev/ec2_host` (String) · `/slowroad/dev/ec2_instance_id` (String) · `/slowroad/dev/postgres_password` (SecureString) |
 | `random_password` | 32 chars, `prevent_destroy` — Postgres reads its password only on first init, so it must never change |
 
 **AMI** — always the newest self-owned `slowroad-base-*` image, built by Packer
@@ -336,7 +338,7 @@ Secrets are never committed.
 
 **GitHub repository secrets**
 
-`AWS_ROLE_ARN` · `EC2_USER` · `EC2_SSH_KEY` ·
+`AWS_ROLE_ARN` · `EC2_USER` ·
 `POSTGRES_USER` · `POSTGRES_PASSWORD` · `POSTGRES_DB` ·
 `ADMIN_EMAIL` · `ADMIN_PASSWORD` · `BACKUP_BUCKET`
 
@@ -376,7 +378,7 @@ pipeline rather than in a crash-looping container.
 | | When | How |
 |:--:|---|---|
 | 🚀 | **Before every deploy** | `deploy.sh` calls `backup.sh deploy` as its first real step |
-| 🗓️ | **Weekly** | `backup.yml` — Sundays 02:00 UTC (06:00 Armenia), over SSH, host from SSM |
+| 🗓️ | **Weekly** | `backup.yml` — Sundays 02:00 UTC (06:00 Armenia), via SSM Run Command, instance ID from SSM |
 | ⌨️ | **Manual** | `bash /opt/slowroad/backup.sh` on the server |
 
 Dumps are written to `.tmp` first and renamed only on success, so a failed dump
@@ -415,8 +417,11 @@ backup the deploy took before it.
 
 ## Operations
 
+Port 22 is closed. Open a shell through Session Manager (needs the
+[Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)):
+
 ```bash
-ssh $EC2_USER@$(aws ssm get-parameter --name /slowroad/dev/ec2_host --query Parameter.Value --output text)
+aws ssm start-session --region eu-north-1 --target $(aws ssm get-parameter --region eu-north-1 --name /slowroad/dev/ec2_instance_id --query Parameter.Value --output text)
 ```
 
 | Task | Command |

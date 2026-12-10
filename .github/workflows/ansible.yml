@@ -20,12 +20,12 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: eu-north-1
 
-      - name: Read EC2 host from SSM
+      - name: Read EC2 instance ID from SSM
         id: ssm
         run: |
-          HOST=$(aws ssm get-parameter --name /slowroad/dev/ec2_host \
-                 --query Parameter.Value --output text)
-          echo "host=$HOST" >> "$GITHUB_OUTPUT"
+          ID=$(aws ssm get-parameter --name /slowroad/dev/ec2_instance_id \
+               --query Parameter.Value --output text)
+          echo "instance_id=$ID" >> "$GITHUB_OUTPUT"
 
       - name: Read DB password from SSM
         id: dbpass
@@ -35,19 +35,24 @@ jobs:
           echo "::add-mask::$PASS"
           echo "value=$PASS" >> "$GITHUB_OUTPUT"
 
-      - name: Save SSH key
+      # Ansible connects through SSM (see ansible/inventory.yml), which needs
+      # the Session Manager plugin on the runner and boto3 inside Ansible's venv.
+      - name: Install Session Manager plugin
         run: |
-          echo "${{ secrets.EC2_SSH_KEY }}" > ansible/key.pem
-          chmod 600 ansible/key.pem
+          curl -fsSLo "$RUNNER_TEMP/session-manager-plugin.deb" \
+            https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb
+          sudo dpkg -i "$RUNNER_TEMP/session-manager-plugin.deb"
 
-      - run: pipx install ansible-core
-        
-      - run: ansible-galaxy collection install ansible.posix community.general
+      - run: |
+          pipx install ansible-core
+          pipx inject ansible-core boto3 botocore
+
+      - run: ansible-galaxy collection install ansible.posix community.general amazon.aws
 
       - name: Run playbook
         working-directory: ansible
         env:
-          EC2_HOST: ${{ steps.ssm.outputs.host }}
+          EC2_INSTANCE_ID: ${{ steps.ssm.outputs.instance_id }}
           EC2_USER: ${{ secrets.EC2_USER }}
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ steps.dbpass.outputs.value }}

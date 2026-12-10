@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on EC2 over SSH. CI passes IMAGE and SHA.
+# Runs on EC2 as root via SSM Run Command (see cd.yml). CI passes IMAGE, SHA, GHCR_USER and GHCR_TOKEN.
 set -euo pipefail
 
 cd /opt/slowroad
