@@ -33,11 +33,6 @@ variable "key_name" {
   default = "web_server_key"
 }
 
-variable "ssh_allowed_cidr" {
-  type        = string
-  description = "Your IP for SSH, e.g. 1.2.3.4/32"
-  default     = "0.0.0.0/0"
-}
 variable "backup_bucket" {
   type        = string
   description = "Existing S3 bucket holding Postgres dumps"

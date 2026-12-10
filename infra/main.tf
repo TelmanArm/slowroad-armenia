@@ -51,8 +51,8 @@ module "ec2_instance" {
     ssm     = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   }
 
+  # No SSH ingress: CI and admins reach the box through SSM, which connects outbound.
   security_group_ingress_rules = {
-    ssh   = { from_port = 22, to_port = 22, cidr_ipv4 = var.ssh_allowed_cidr }
     http  = { from_port = 80, to_port = 80, cidr_ipv4 = "0.0.0.0/0" }
     https = { from_port = 443, to_port = 443, cidr_ipv4 = "0.0.0.0/0" }
   }
