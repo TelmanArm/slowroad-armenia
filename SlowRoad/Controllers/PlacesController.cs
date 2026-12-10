@@ -39,6 +39,20 @@ public class PlacesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Place place)
     {
+        // Left blank, the slug is made from the name. Either way it is
+        // normalised, so the lowercase lookup on the detail page finds it.
+        place.Slug = Slugs.From(string.IsNullOrWhiteSpace(place.Slug) ? place.Name : place.Slug);
+        ModelState.Remove(nameof(Place.Slug));
+
+        if (place.Slug.Length == 0)
+            ModelState.AddModelError(nameof(Place.Slug), "Enter a web address with letters or numbers.");
+        else if (place.Slug.Length > 140)
+            ModelState.AddModelError(nameof(Place.Slug), "The web address can be at most 140 characters.");
+        // Checked here so a clash is a message on the form, not a unique-index
+        // exception (slugs are unique across all content items, not just places).
+        else if (await _db.ContentItems.AnyAsync(x => x.Slug == place.Slug))
+            ModelState.AddModelError(nameof(Place.Slug), $"\"{place.Slug}\" is already used. Pick another web address.");
+
         if (!ModelState.IsValid)
             return View(place);
 

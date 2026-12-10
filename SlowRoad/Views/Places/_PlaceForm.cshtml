@@ -1,11 +1,31 @@
 @model Place
+@{
+    var isNew = Model.Id == 0;
+}
 
-<div asp-validation-summary="ModelOnly"></div>
+<div asp-validation-summary="All"></div>
 
 <div>
     <label asp-for="Name"></label>
     <input asp-for="Name" />
     <span asp-validation-for="Name"></span>
+</div>
+
+@* The slug is the page's web address and the fixed image identifier, so it is
+   chosen once on create and cannot change afterwards. *@
+<div>
+    <label asp-for="Slug">Web address</label>
+    @if (isNew)
+    {
+        <input asp-for="Slug" placeholder="filled in from the name" />
+        <p class="admin-hint">/destinations/<em>web-address</em>. Lowercase letters, numbers and hyphens; it cannot be changed later.</p>
+    }
+    else
+    {
+        <input asp-for="Slug" readonly />
+        <p class="admin-hint">Fixed: the web address cannot be changed.</p>
+    }
+    <span asp-validation-for="Slug"></span>
 </div>
 
 <div>
