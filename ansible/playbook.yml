@@ -70,6 +70,7 @@
 
               ssl_certificate     /etc/letsencrypt/live/slowroadarmenia.com/fullchain.pem;
               ssl_certificate_key /etc/letsencrypt/live/slowroadarmenia.com/privkey.pem;
+              add_header X-Frame-Options "DENY" always;
 
               # Outer throttle on the admin login, so a brute-force run is
               # dropped here before it costs the app any password hashing.
