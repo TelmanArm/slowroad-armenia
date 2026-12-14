@@ -54,6 +54,16 @@
       args:
         creates: /etc/letsencrypt/live/slowroadarmenia.com/fullchain.pem 
 
+    # Folder where nginx stores cached photos
+    - name: Create nginx photo cache folder
+      ansible.builtin.file:
+        path: /var/cache/nginx/photos
+        state: directory
+        owner: nginx
+        group: nginx
+        mode: "0700"
+        
+        
     # HTTPS server: proxy to the app on port 8080
     - name: Configure nginx HTTPS
       ansible.builtin.copy:
@@ -63,7 +73,11 @@
           # Shared memory for the login throttle. conf.d is included inside
           # the http block, so this belongs here rather than in a server block.
           limit_req_zone $binary_remote_addr zone=login:10m rate=12r/m;
-
+          
+          # Disk cache for /photos/ (images only, never HTML)
+          proxy_cache_path /var/cache/nginx/photos levels=1:2 keys_zone=photos:10m
+          max_size=1g inactive=7d use_temp_path=off;
+          
           server {
               listen 443 ssl;
               server_name slowroadarmenia.com www.slowroadarmenia.com;
@@ -72,10 +86,7 @@
               ssl_certificate_key /etc/letsencrypt/live/slowroadarmenia.com/privkey.pem;
               add_header X-Frame-Options "DENY" always;
 
-              # Outer throttle on the admin login, so a brute-force run is
-              # dropped here before it costs the app any password hashing.
-              # Case-insensitive regex: ASP.NET routing answers /admin/login as
-              # well, and a regex location wins over the prefix one below.
+        
               location ~* ^/admin/login {
                   limit_req zone=login burst=5 nodelay;
                   limit_req_status 429;
@@ -86,7 +97,29 @@
                   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
                   proxy_set_header X-Forwarded-Proto $scheme;
               }
+          
+              location /photos/ {
+                 proxy_pass http://127.0.0.1:8080;
+                 proxy_set_header Host $host;
+                 proxy_set_header X-Real-IP $remote_addr;
+                 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                 proxy_set_header X-Forwarded-Proto $scheme;
 
+                 proxy_cache photos;
+                 proxy_cache_valid 200 7d;
+                 proxy_cache_valid 404 1m;
+                 proxy_cache_lock on;
+                 proxy_cache_use_stale error timeout updating;
+
+                 proxy_ignore_headers Set-Cookie;
+                 proxy_hide_header Set-Cookie;
+
+                 add_header X-Cache-Status $upstream_cache_status always;
+                 add_header X-Frame-Options "DENY" always;
+        
+              }
+              
+              
               location / {
                   proxy_pass http://127.0.0.1:8080;
                   proxy_set_header Host $host;
