@@ -123,11 +123,16 @@ public class PlacesController : Controller
     // the FIRST one is the main photo (home page card + detail page hero),
     // all of them appear in the photo slider on the detail page.
 
+    // Single files above this are skipped before they are read into memory.
+    // Public so the Edit view can check the same limits in the browser.
+    public const long MaxPhotoBytes = 10_000_000;                 // ~10 MB per photo
+    public const long MaxUploadBytes = 50_000_000;                // ~50 MB per upload, keep in sync with nginx client_max_body_size
+
     // POST /Places/AddPhotos/5  → upload one or more photos, added at the end.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequestSizeLimit(100_000_000)]                               // ~100 MB per upload
-    [RequestFormLimits(MultipartBodyLengthLimit = 100_000_000)]
+    [RequestSizeLimit(MaxUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadBytes)]
     public async Task<IActionResult> AddPhotos(int id, List<IFormFile> photos)
     {
         var place = await _db.Places
@@ -139,9 +144,16 @@ public class PlacesController : Controller
         var next = place.Photos.Count == 0 ? 0 : place.Photos.Max(p => p.SortOrder) + 1;
         var added = 0;
         var skipped = new List<string>();
+        var tooLarge = new List<string>();
 
         foreach (var upload in photos.Where(f => f.Length > 0))
         {
+            if (upload.Length > MaxPhotoBytes)
+            {
+                tooLarge.Add(upload.FileName);
+                continue;
+            }
+
             using var ms = new MemoryStream();
             await upload.CopyToAsync(ms);
 
@@ -171,8 +183,13 @@ public class PlacesController : Controller
 
         TempData["PhotoMessage"] = added == 0 ? "No photos were added."
             : added == 1 ? "1 photo added." : $"{added} photos added.";
+        var errors = new List<string>();
         if (skipped.Count > 0)
-            TempData["PhotoError"] = "Not a JPEG, PNG or WebP image, skipped: " + string.Join(", ", skipped);
+            errors.Add("Not a JPEG, PNG or WebP image, skipped: " + string.Join(", ", skipped));
+        if (tooLarge.Count > 0)
+            errors.Add("Larger than 10 MB, skipped: " + string.Join(", ", tooLarge));
+        if (errors.Count > 0)
+            TempData["PhotoError"] = string.Join(" ", errors);
 
         return RedirectToAction(nameof(Edit), new { id });
     }
