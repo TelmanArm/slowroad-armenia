@@ -1,4 +1,5 @@
 @model Place
+@using SlowRoad.Controllers
 @{
     ViewData["Title"] = "Edit place";
     ViewData["CardClass"] = "admin-card--wide";
@@ -82,9 +83,12 @@ else
     </ul>
 }
 
-<form asp-action="AddPhotos" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="admin-upload">
+<form asp-action="AddPhotos" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="admin-upload"
+      id="uploadForm" data-max-photo="@PlacesController.MaxPhotoBytes" data-max-upload="@PlacesController.MaxUploadBytes">
     <label for="photos">Add photos (you can pick several at once)</label>
+    <p class="admin-hint">JPEG, PNG or WebP. Up to @(PlacesController.MaxPhotoBytes / 1_000_000) MB per photo, @(PlacesController.MaxUploadBytes / 1_000_000) MB per upload.</p>
     <input type="file" name="photos" id="photos" accept="image/*" multiple required />
+    <p class="admin-flash admin-flash--error" id="photosError" hidden></p>
     <button type="submit" class="btn">Upload</button>
 </form>
 
@@ -109,6 +113,32 @@ else
 
             // Save submits normally.
             form.addEventListener('submit', function () { leaving = true; });
+
+            // Check photo sizes before uploading, with the same limits the server uses.
+            // An invalid input blocks the submit, so nothing is sent.
+            var uploadForm = document.getElementById('uploadForm');
+            var photosInput = document.getElementById('photos');
+            var photosError = document.getElementById('photosError');
+            var maxPhoto = Number(uploadForm.dataset.maxPhoto);
+            var maxUpload = Number(uploadForm.dataset.maxUpload);
+            function mb(bytes) { return Math.round(bytes / 1000000) + ' MB'; }
+
+            photosInput.addEventListener('change', function () {
+                var files = Array.prototype.slice.call(photosInput.files);
+                var tooLarge = files.filter(function (f) { return f.size > maxPhoto; });
+                var total = files.reduce(function (sum, f) { return sum + f.size; }, 0);
+                var msg = '';
+                if (tooLarge.length > 0)
+                    msg = 'Larger than ' + mb(maxPhoto) + ', pick smaller photos: '
+                        + tooLarge.map(function (f) { return f.name; }).join(', ');
+                else if (total > maxUpload)
+                    msg = 'Together these photos are ' + mb(total) + ', the limit is ' + mb(maxUpload)
+                        + ' per upload. Upload them in smaller groups.';
+
+                photosInput.setCustomValidity(msg);
+                photosError.textContent = msg;
+                photosError.hidden = !msg;
+            });
 
             // Photo buttons reload the page, so unsaved text edits would be lost: warn first.
             document.querySelectorAll('form:not(#editForm)').forEach(function (f) {
