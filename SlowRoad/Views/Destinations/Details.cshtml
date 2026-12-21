@@ -1,6 +1,8 @@
 @model PlaceDetailsViewModel
 @using System.Globalization
 @using System.Text.Json
+@using Microsoft.Extensions.Options
+@inject IOptions<SiteOptions> Site
 @{
     var p = Model.Place;
     var hero = Model.Photos.FirstOrDefault();
@@ -23,8 +25,10 @@
         ? $"{F(p.Longitude!.Value - 0.06)},{F(p.Latitude!.Value - 0.035)},{F(p.Longitude!.Value + 0.06)},{F(p.Latitude!.Value + 0.035)}"
         : "";
 
-    var pageUrl = $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
-    var heroUrl = hero is null ? null : $"{Context.Request.Scheme}://{Context.Request.Host}/photos/{hero.Id}/1400";
+    // Absolute URLs come from config, never from the request's Host header.
+    var origin = Site.Value.Origin;
+    var pageUrl = $"{origin}{Context.Request.Path}";
+    var heroUrl = hero is null ? null : $"{origin}/photos/{hero.Id}/1400";
 
     ViewData["Title"] = p.Name;
     ViewData["Description"] = lead ?? $"{p.Name} — a travel guide for first-time visitors to Armenia.";

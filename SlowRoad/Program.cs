@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using IPNetwork = Microsoft.AspNetCore.HttpOverrides.IPNetwork;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using SlowRoad;
 using SlowRoad.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
@@ -28,6 +29,15 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 // builder.Configuration, so that the values are resolved once every config
 // source is in place -- including the ones a test host adds.
 builder.Services.AddOptions<LoginSecurityOptions>().BindConfiguration("Security:Login");
+
+// Public origin for absolute URLs. Checked at startup so a missing value stops
+// the app instead of quietly falling back to the request's Host header.
+builder.Services.AddOptions<SiteOptions>()
+    .BindConfiguration("Site")
+    .Validate(o => Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out var uri)
+                   && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp),
+        "Site:BaseUrl must be set to an absolute http(s) URL, e.g. https://slowroadarmenia.com.")
+    .ValidateOnStart();
 
 // Register ASP.NET Core Identity (no built-in pages)
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>

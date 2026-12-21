@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16
+    image: postgres:16.16
     container_name: slowroad-db
     env_file: .env
     volumes:
