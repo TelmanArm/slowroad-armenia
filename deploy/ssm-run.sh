@@ -4,7 +4,7 @@
 set -euo pipefail
 ID="$1"; CMD="$2"
 
-# SSM runs commands as root with HOME unset; docker login and compose need it.
+# SSM runs commands as root with HOME unset; docker compose needs it.
 CMD="export HOME=/root; $CMD"
 
 CMD_ID=$(aws ssm send-command \

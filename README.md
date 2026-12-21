@@ -301,8 +301,8 @@ flowchart TD
 `/mnt/pgdata` is actually mounted and that it holds a Postgres cluster
 (`PG_VERSION`); a first install has to opt in with `ALLOW_INIT=1`. That is what
 stops a fresh instance from quietly initialising an empty database over a real
-one. GHCR pulls on the server use the deploy job's short-lived `GITHUB_TOKEN`,
-and the server logs out of the registry immediately afterwards.
+one. The GHCR image is public, so the server pulls it without a login and no
+registry token ever reaches it.
 
 ---
 

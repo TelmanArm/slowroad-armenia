@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on EC2 as root via SSM Run Command (see cd.yml). CI passes IMAGE, SHA, GHCR_USER and GHCR_TOKEN.
+# Runs on EC2 as root via SSM Run Command (see cd.yml). CI passes IMAGE and SHA.
 set -euo pipefail
 
 cd /opt/slowroad
@@ -13,9 +13,8 @@ export IMAGE SHA
 PREV_IMAGE=$(docker inspect -f '{{.Config.Image}}' slowroad 2>/dev/null || true)
 
 # Pull the new app image first, so a failed pull stops the deploy before the db changes.
-echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+# The GHCR package is public, so no login is needed.
 docker compose -f docker-compose.prod.yml pull app
-docker logout ghcr.io
 
 bash ./backup.sh deploy
 

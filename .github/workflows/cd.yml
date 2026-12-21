@@ -75,8 +75,6 @@ jobs:
     permissions:
       id-token: write
       contents: read
-      # Lets the server pull the image from GHCR with this job's token.
-      packages: read
 
     steps:
       # Check out the repo so deploy/deploy.sh exists on the runner.
@@ -122,8 +120,6 @@ jobs:
           BUCKET: ${{ secrets.BACKUP_BUCKET }}
           IMAGE: ${{ env.IMAGE }}
           SHA: ${{ github.sha }}
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           FILES="docker-compose.prod.yml migrate.sql backup.sh preflight.sh deploy.sh"
           # On the server: fetch each file (the instance may only GetObject, not list),
@@ -132,5 +128,5 @@ jobs:
           cd /opt/slowroad
           for f in $FILES; do aws s3 cp s3://$BUCKET/deploy/$SHA/\$f ./\$f --only-show-errors; done
           chown --reference=. $FILES
-          IMAGE=$(printf %q "$IMAGE") SHA=$(printf %q "$SHA") GHCR_USER=$(printf %q "$GHCR_USER") GHCR_TOKEN=$(printf %q "$GHCR_TOKEN") bash ./deploy.sh"
+          IMAGE=$(printf %q "$IMAGE") SHA=$(printf %q "$SHA") bash ./deploy.sh"
           bash deploy/ssm-run.sh "$INSTANCE_ID" "$CMD"
