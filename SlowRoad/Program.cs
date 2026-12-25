@@ -3,8 +3,8 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 // Both System.Net and HttpOverrides ship an IPNetwork; this is the one
-// ForwardedHeadersOptions.KnownNetworks takes.
-using IPNetwork = Microsoft.AspNetCore.HttpOverrides.IPNetwork;
+// ForwardedHeadersOptions.KnownIPNetworks takes.
+using IPNetwork = System.Net.IPNetwork;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using SlowRoad;
@@ -71,12 +71,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     // private ranges it may appear on is therefore safe here; a header from
     // anywhere else cannot reach us.
     o.ForwardLimit = 1;
-    o.KnownNetworks.Clear();
+    o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
-    o.KnownNetworks.Add(new IPNetwork(IPAddress.Parse("127.0.0.0"), 8));
-    o.KnownNetworks.Add(new IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
-    o.KnownNetworks.Add(new IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
-    o.KnownNetworks.Add(new IPNetwork(IPAddress.Parse("192.168.0.0"), 16));
+    o.KnownIPNetworks.Add(new IPNetwork(IPAddress.Parse("127.0.0.0"), 8));
+    o.KnownIPNetworks.Add(new IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
+    o.KnownIPNetworks.Add(new IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
+    o.KnownIPNetworks.Add(new IPNetwork(IPAddress.Parse("192.168.0.0"), 16));
     o.KnownProxies.Add(IPAddress.IPv6Loopback);
 });
 

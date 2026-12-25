@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img alt=".NET 9" src="https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white">
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white">
   <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white">
   <img alt="Terraform" src="https://img.shields.io/badge/Terraform-IaC-7B42BC?logo=terraform&logoColor=white">
@@ -63,7 +63,7 @@ deploy itself.
 
 | | Layer | Tech |
 |:--:|---|---|
-| <img src="https://cdn.simpleicons.org/dotnet/512BD4" height="14" align="center"> | **App** | .NET 9 · ASP.NET Core MVC · EF Core · ASP.NET Identity · SkiaSharp |
+| <img src="https://cdn.simpleicons.org/dotnet/512BD4" height="14" align="center"> | **App** | .NET 10 · ASP.NET Core MVC · EF Core · ASP.NET Identity · SkiaSharp |
 | <img src="https://cdn.simpleicons.org/postgresql/4169E1" height="14" align="center"> | **Data** | PostgreSQL 16 on a dedicated EBS volume · S3 for backups |
 | <img src="https://cdn.simpleicons.org/packer/02A8EF" height="14" align="center"> | **Image** | Packer → custom AMI (Amazon Linux 2023 + Docker + Compose) |
 | <img src="https://cdn.simpleicons.org/terraform/7B42BC" height="14" align="center"> | **Infra** | Terraform (EC2, Elastic IP, security group, EBS, IAM, SSM) · S3 remote state |
